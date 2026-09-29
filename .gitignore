@@ -1,0 +1,30 @@
+# Dependencies
+**/node_modules/
+
+# Environment / secrets
+**/.env
+**/.env.*
+!.env.example
+
+# Build output
+**/dist/
+**/.next/
+**/out/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDE / AI tooling
+.vscode/
+.idea/
+**/.agents/
+**/.claude/
+**/.cursor/
+**/.devin/
+
+# OS files
+.DS_Store
+Thumbs.db
