@@ -87,18 +87,38 @@ router.get("/google", async (_req, res) => {
 });
 
 router.get("/google/callback", async (req, res) => {
+  let callbackStage = "read_callback";
+  let codePresent = false;
+  let oauthError = "";
+  let oauthErrorDescription = "";
+  let issuer = "";
+
   try {
-    const code = String(req.query.code || "");
-    const state = String(req.query.state || "");
+    const code = typeof req.query.code === "string" ? req.query.code : "";
+    const state = typeof req.query.state === "string" ? req.query.state : "";
+    oauthError = typeof req.query.error === "string" ? req.query.error : "";
+    oauthErrorDescription =
+      typeof req.query.error_description === "string"
+        ? req.query.error_description.slice(0, 500)
+        : "";
+    issuer = typeof req.query.iss === "string" ? req.query.iss : "";
+    codePresent = Boolean(code);
     const sessionToken = String(req.cookies?.oauth_google_session || "");
 
-    if (!code || !state) {
+    if (!state) {
+      console.error("Google OAuth callback missing state", {
+        codePresent,
+        oauthError,
+        oauthErrorDescription,
+        issuerPresent: Boolean(issuer),
+      });
       return res.status(400).json({
         success: false,
         error: "Invalid OAuth callback",
       });
     }
 
+    callbackStage = "validate_state";
     const consumedState = await consumeOAuthState("google", state, sessionToken);
     res.clearCookie("oauth_google_session", { path: "/api/auth/google/callback" });
     if (!consumedState.valid) {
@@ -108,8 +128,35 @@ router.get("/google/callback", async (req, res) => {
       });
     }
 
+    if (oauthError) {
+      console.error("Google OAuth provider returned an error", {
+        oauthError,
+        oauthErrorDescription,
+        codePresent,
+        issuerPresent: Boolean(issuer),
+      });
+      return res.status(400).json({
+        success: false,
+        error: "Google sign-in was not completed",
+      });
+    }
+
+    if (!codePresent) {
+      console.error("Google OAuth callback missing code", {
+        oauthError,
+        oauthErrorDescription,
+        issuerPresent: Boolean(issuer),
+      });
+      return res.status(400).json({
+        success: false,
+        error: "Invalid OAuth callback",
+      });
+    }
+
+    callbackStage = "exchange_google_code_and_load_user";
     const user = await exchangeGoogleCode(code);
 
+    callbackStage = "create_auth_token";
     const token = createAuthToken({
       userId: user.id,
       email: user.email,
@@ -126,8 +173,15 @@ router.get("/google/callback", async (req, res) => {
     return res.redirect(
       `${process.env.FRONTEND_URL || "http://localhost:3000"}/dashboard`
     );
-  } catch {
-    console.error("Google authentication failed");
+  } catch (error) {
+    console.error("Google authentication failed", {
+      stage: callbackStage,
+      failureType: error instanceof Error ? error.name : "UnknownError",
+      codePresent,
+      oauthError,
+      oauthErrorDescription,
+      issuerPresent: Boolean(issuer),
+    });
 
     return res.status(500).json({
       success: false,

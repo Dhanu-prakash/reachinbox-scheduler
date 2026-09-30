@@ -39,6 +39,18 @@ export async function exchangeGoogleCode(code: string) {
   const tokenData = await tokenResponse.json();
 
   if (!tokenResponse.ok || !tokenData.access_token) {
+    console.error("Google token exchange rejected", {
+      httpStatus: tokenResponse.status,
+      oauthError:
+        typeof tokenData.error === "string" ? tokenData.error : "unknown_error",
+      oauthErrorDescription:
+        typeof tokenData.error_description === "string"
+          ? tokenData.error_description.slice(0, 500)
+          : "",
+      clientIdConfigured: Boolean(process.env.GOOGLE_CLIENT_ID),
+      clientSecretConfigured: Boolean(process.env.GOOGLE_CLIENT_SECRET),
+      redirectUriConfigured: Boolean(process.env.GOOGLE_REDIRECT_URI),
+    });
     throw new Error("Google token exchange failed");
   }
 
@@ -51,6 +63,10 @@ export async function exchangeGoogleCode(code: string) {
   const googleUser = await userResponse.json();
 
   if (!userResponse.ok || !googleUser.sub || !googleUser.email) {
+    console.error("Google user info request failed", {
+      httpStatus: userResponse.status,
+      responseValid: Boolean(googleUser.sub && googleUser.email),
+    });
     throw new Error("Failed to retrieve Google user information");
   }
 
