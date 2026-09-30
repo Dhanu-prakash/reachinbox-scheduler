@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { emailQueue } from "./emailQueue";
 import { recoverScheduledEmails } from "./schedulerRecovery";
@@ -19,7 +20,8 @@ type CreateCampaignInput = {
 };
 
 export async function createCampaign(input: CreateCampaignInput) {
-  const { campaign, emails } = await prisma.$transaction(async (transaction) => {
+  const { campaign, emails } = await prisma.$transaction(
+    async (transaction: Prisma.TransactionClient) => {
     const campaign = await transaction.campaign.create({
       data: {
         userId: input.userId,
@@ -55,7 +57,8 @@ export async function createCampaign(input: CreateCampaignInput) {
     }
 
     return { campaign, emails };
-  });
+    }
+  );
 
   try {
     for (const email of emails) {
