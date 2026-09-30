@@ -72,7 +72,7 @@ router.get("/google", async (_req, res) => {
     res.cookie("oauth_google_session", sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       maxAge: 10 * 60 * 1000,
       path: "/api/auth/google/callback",
     });
