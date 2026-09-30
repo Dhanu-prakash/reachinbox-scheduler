@@ -77,10 +77,7 @@ router.get("/google", async (_req, res) => {
       path: "/api/auth/google/callback",
     });
 
-    return res.json({
-      success: true,
-      authUrl: getGoogleOAuthUrl(state),
-    });
+    return res.redirect(getGoogleOAuthUrl(state));
   } catch {
     return res.status(503).json({
       success: false,

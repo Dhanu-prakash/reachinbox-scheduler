@@ -9,33 +9,10 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  async function handleGoogleLogin() {
-    try {
-      setLoading(true);
-      setError("");
-
-      const response = await fetch(`${API_URL}/api/auth/google`, {
-        credentials: "include",
-      });
-
-      const data = await response.json();
-
-      if (!response.ok || !data.authUrl) {
-        throw new Error(data.error || "Failed to start Google login");
-      }
-
-      window.location.href = data.authUrl;
-    } catch (error) {
-      console.error("Google login failed:", error);
-
-      setError(
-        error instanceof Error
-          ? error.message
-          : "Failed to start Google login"
-      );
-
-      setLoading(false);
-    }
+  function handleGoogleLogin() {
+    setLoading(true);
+    setError("");
+    window.location.href = `${API_URL}/api/auth/google`;
   }
 
   return (
