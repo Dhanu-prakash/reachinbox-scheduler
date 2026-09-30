@@ -17,8 +17,6 @@ import {
 } from "../services/oauthStateService.js";
 
 const router = Router();
-const secureCrossSiteCookies =
-  process.env.NODE_ENV === "production" || Boolean(process.env.RAILWAY_PUBLIC_DOMAIN);
 
 router.get(
   "/me",
@@ -166,8 +164,8 @@ router.get("/google/callback", async (req, res) => {
 
     res.cookie("auth_token", token, {
       httpOnly: true,
-      secure: secureCrossSiteCookies,
-      sameSite: secureCrossSiteCookies ? "none" : "lax",
+      secure: process.env.NODE_ENV === "production",
+      sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
       maxAge: 7 * 24 * 60 * 60 * 1000,
       path: "/",
     });
@@ -195,8 +193,8 @@ router.get("/google/callback", async (req, res) => {
 router.post("/logout", (_req, res) => {
   res.clearCookie("auth_token", {
     httpOnly: true,
-    secure: secureCrossSiteCookies,
-    sameSite: secureCrossSiteCookies ? "none" : "lax",
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
     path: "/",
   });
 
