@@ -87,5 +87,24 @@ export async function exchangeGoogleCode(code: string) {
     },
   });
 
+  const smtpUser = process.env.SMTP_USER?.trim();
+  if (smtpUser) {
+    const sender = await prisma.sender.findFirst({
+      where: {
+        userId: user.id,
+        email: smtpUser,
+      },
+    });
+
+    if (!sender) {
+      await prisma.sender.create({
+        data: {
+          userId: user.id,
+          email: smtpUser,
+        },
+      });
+    }
+  }
+
   return user;
 }
