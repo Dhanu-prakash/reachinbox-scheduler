@@ -419,6 +419,12 @@ export default function Dashboard() {
 
   return (
     <main className="min-h-screen bg-black text-white">
+      {process.env.NEXT_PUBLIC_DEMO_MODE === "true" && (
+        <p className="border-b border-amber-500/20 bg-amber-500/10 px-6 py-2 text-center text-sm text-amber-300">
+          Demo mode: emails are queued and processed, but not delivered.
+        </p>
+      )}
+
       {/* Header */}
       <header className="border-b border-white/10">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">

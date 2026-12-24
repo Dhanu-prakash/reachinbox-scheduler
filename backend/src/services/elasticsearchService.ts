@@ -7,6 +7,9 @@ export const elasticsearch = new Client({
 
 const EMAIL_INDEX = "emails";
 
+// Without ELASTICSEARCH_URL, indexing is skipped and search uses PostgreSQL.
+const elasticsearchEnabled = Boolean(process.env.ELASTICSEARCH_URL?.trim());
+
 export async function ensureEmailIndex() {
   const exists = await elasticsearch.indices.exists({
     index: EMAIL_INDEX,
@@ -35,24 +38,36 @@ export async function indexEmail(email: {
   sentAt?: Date | null;
   status: string;
 }) {
-  await ensureEmailIndex();
+  if (!elasticsearchEnabled) return;
 
-  await elasticsearch.index({
-    index: EMAIL_INDEX,
-    id: email.id,
-    document: {
-      userId: email.userId,
+  // PostgreSQL is authoritative, so an indexing failure must never stop an
+  // email from being sent or its status from being saved.
+  try {
+    await ensureEmailIndex();
+
+    await elasticsearch.index({
+      index: EMAIL_INDEX,
       id: email.id,
-      campaignId: email.campaignId,
-      senderId: email.senderId,
-      recipient: email.recipient,
-      subject: email.subject,
-      body: email.body,
-      scheduledAt: email.scheduledAt,
-      sentAt: email.sentAt ?? null,
-      status: email.status,
-    },
-  });
+      document: {
+        userId: email.userId,
+        id: email.id,
+        campaignId: email.campaignId,
+        senderId: email.senderId,
+        recipient: email.recipient,
+        subject: email.subject,
+        body: email.body,
+        scheduledAt: email.scheduledAt,
+        sentAt: email.sentAt ?? null,
+        status: email.status,
+      },
+    });
+  } catch (error) {
+    console.error(
+      `Failed to index email ${email.id}:`,
+      error instanceof Error ? error.message : error
+    );
+    return;
+  }
 
   console.log(
     `Email ${email.id} indexed in Elasticsearch`
@@ -134,10 +149,48 @@ export async function rebuildEmailIndex() {
   );
 }
 
+// Returns the same shape as Elasticsearch hits so the API response is unchanged.
+async function searchEmailsInPostgres(userId: string, query: string) {
+  const contains = { contains: query, mode: "insensitive" as const };
+
+  const emails = await prisma.email.findMany({
+    where: {
+      campaign: { userId },
+      OR: [
+        { recipient: contains },
+        { subject: contains },
+        { body: contains },
+      ],
+    },
+    orderBy: { scheduledAt: "desc" },
+    take: 10,
+    select: {
+      id: true,
+      campaignId: true,
+      senderId: true,
+      recipient: true,
+      subject: true,
+      body: true,
+      scheduledAt: true,
+      sentAt: true,
+      status: true,
+    },
+  });
+
+  return emails.map((email) => ({
+    _id: email.id,
+    _source: { userId, ...email },
+  }));
+}
+
 export async function searchEmails(
   userId: string,
   query: string
 ) {
+  if (!elasticsearchEnabled) {
+    return searchEmailsInPostgres(userId, query);
+  }
+
   await ensureEmailIndex();
 
   const result = await elasticsearch.search({

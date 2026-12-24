@@ -1,4 +1,5 @@
 import { prisma } from "../config/prisma";
+import { DEMO_SENDER_EMAIL, mailSimulated } from "./mailService";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -87,7 +88,8 @@ export async function exchangeGoogleCode(code: string) {
     },
   });
 
-  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpUser =
+    process.env.SMTP_USER?.trim() || (mailSimulated ? DEMO_SENDER_EMAIL : "");
   if (smtpUser) {
     const sender = await prisma.sender.findFirst({
       where: {

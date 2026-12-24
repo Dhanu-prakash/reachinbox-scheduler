@@ -247,6 +247,10 @@ const worker = new Worker(
   }
 );
 
+worker.on("error", (error) => {
+  console.error("Email worker error:", error.message);
+});
+
 worker.on("completed", (job) => {
   console.log(`Job ${job.id} completed`);
 });

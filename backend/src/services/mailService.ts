@@ -1,4 +1,9 @@
+import { randomUUID } from "node:crypto";
 import nodemailer from "nodemailer";
+
+// Demo mode for hosts that block SMTP: nothing is delivered.
+export const mailSimulated = process.env.MAIL_MODE === "simulate";
+export const DEMO_SENDER_EMAIL = "demo-sender@example.com";
 
 type SenderIdentity = {
   email: string;
@@ -85,7 +90,13 @@ export async function sendEmail(
   subject: string,
   body: string,
   sender: SenderIdentity
-) {
+): Promise<{ messageId: string }> {
+  if (mailSimulated) {
+    const messageId = `<simulated-${randomUUID()}@example.com>`;
+    console.log("Email simulated (not delivered):", messageId);
+    return { messageId };
+  }
+
   const smtpConfig = getSmtpConfig(sender.email);
   const transporter = nodemailer.createTransport({
     host: smtpConfig.host,
